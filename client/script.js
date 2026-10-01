@@ -32,7 +32,7 @@ function getCardText(anime) {
       ${anime.name}
       ${anime.season ? `<span class="season">(Season ${anime.season})</span>` : ""}
       <br>
-      <span class="status">Status : ${anime.status} (${anime.day}s)</span>
+      <span class="status">Status : ${anime.status}${anime.day ? ` (${anime.day}s)` : ""}</span>
       <br>
       <span class="episodes"><strong>${anime.current_episode} / ${anime.total_episodes}</strong> Episodes</span>
     </p>

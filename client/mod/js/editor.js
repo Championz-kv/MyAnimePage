@@ -160,7 +160,11 @@ $("addForm").addEventListener("submit", async (e) => {
     watched: $("add_watched").checked,
     watching: $("add_watching").checked,
     planned: $("add_planned").checked,
+    season: $("add_season").value.trim() || null,
+    day: $("add_day").value.trim() || null,
     status: $("add_status").value.trim() || null,
+    current_episode: $("add_current_episode").value !== "" ? Number($("add_current_episode").value) : null,
+    total_episodes: $("add_total_episodes").value !== "" ? Number($("add_total_episodes").value) : null,
     info: $("add_info").value.trim() || null,
     release_month: $("add_release_month").value || null,
     love_peace: $("add_love_peace").checked,
@@ -270,7 +274,11 @@ async function loadAnimeIntoEditForm(id) {
     $("edit_watched").checked = !!a.watched;
     $("edit_watching").checked = !!a.watching;
     $("edit_planned").checked = !!a.planned;
+    $("edit_season").value = a.season || "";
+    $("edit_day").value = a.day || "";
     $("edit_status").value = a.status || "";
+    $("edit_current_episode").value = a.current_episode ?? "";
+    $("edit_total_episodes").value = a.total_episodes ?? "";
     $("edit_info").value = a.info || "";
     $("edit_release_month").value = a.release_month ? a.release_month.substring(0, 10) : "";
     $("edit_love_peace").checked = !!a.love_peace;
@@ -298,7 +306,11 @@ $("editForm").addEventListener("submit", async (e) => {
     watched: $("edit_watched").checked,
     watching: $("edit_watching").checked,
     planned: $("edit_planned").checked,
+    season: $("edit_season").value.trim() || null,
+    day: $("edit_day").value.trim() || null,
     status: $("edit_status").value.trim() || null,
+    current_episode: $("edit_current_episode").value !== "" ? Number($("edit_current_episode").value) : null,
+    total_episodes: $("edit_total_episodes").value !== "" ? Number($("edit_total_episodes").value) : null,
     info: $("edit_info").value.trim() || null,
     release_month: $("edit_release_month").value || null,
     love_peace: $("edit_love_peace").checked,
