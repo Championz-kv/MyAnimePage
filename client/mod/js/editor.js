@@ -70,7 +70,6 @@ function showPage(page) {
   if (page === "view") loadViewTable();
   if (page === "add") loadNextId();
   if (page === "watching") loadWatchingTiles();
-  if (page === "changes") loadChangesTable();
 }
 
 // ================================================================
@@ -174,18 +173,16 @@ $("addForm").addEventListener("submit", async (e) => {
   };
   if (!data.name) return toast("Name is required.", "error");
   if (!data.image_path) return toast("An image is required.", "error");
-  if (!data.release_month) return toast("Release date is required.", "error");
 
   try {
-    await api("/changes", {
+    await api("/anime", {
       method: "POST",
-      body: JSON.stringify({ type: "add", animeId: null, animeName: data.name, data }),
+      body: JSON.stringify(data),
     });
-    toast("Add staged. Review it in Current Changes.", "success");
+    toast("Anime added.", "success");
     $("addForm").reset();
     $("add_image_path").value = "";
     $("add_imagePathShown").textContent = "";
-    refreshChangesCount();
     loadNextId();
   } catch (err) {
     toast(err.message, "error");
@@ -245,7 +242,7 @@ $("edit_setImagePathBtn").addEventListener("click", async () => {
     const preview = $("edit_imagePreview");
     preview.src = resolveImageSrc(data.path);
     preview.style.display = "block";
-    toast("Image path set. Remember to Save Changes to stage it.", "success");
+    toast("Image path set. Remember to Save Changes.", "success");
   } catch (err) {
     toast(err.message, "error");
   }
@@ -321,14 +318,14 @@ $("editForm").addEventListener("submit", async (e) => {
   if (!data.name) return toast("Name is required.", "error");
 
   try {
-    await api("/changes", {
-      method: "POST",
-      body: JSON.stringify({ type: "edit", animeId: currentEditingAnimeId, animeName: data.name, data }),
+    await api(`/anime/${currentEditingAnimeId}`, {
+      method: "PUT",
+      body: JSON.stringify(data),
     });
-    toast("Edit staged. Review it in Current Changes.", "success");
+    toast("Anime updated.", "success");
     $("editFormWrap").style.display = "none";
     currentEditingAnimeId = null;
-    refreshChangesCount();
+    loadViewTable();
   } catch (err) {
     toast(err.message, "error");
   }
@@ -338,14 +335,10 @@ $("editForm").addEventListener("submit", async (e) => {
 // DELETE ANIME
 // ================================================================
 async function confirmDelete(id, name) {
-  if (!window.confirm(`Delete "${name}" (ID ${id})? This will be staged and only applied when you commit.`)) return;
+  if (!window.confirm(`Delete "${name}" (ID ${id})? This cannot be undone.`)) return;
   try {
-    await api("/changes", {
-      method: "POST",
-      body: JSON.stringify({ type: "delete", animeId: id, animeName: name, data: null }),
-    });
-    toast("Deletion staged. Review it in Current Changes.", "success");
-    refreshChangesCount();
+    await api(`/anime/${id}`, { method: "DELETE" });
+    toast("Anime deleted.", "success");
     runSearch("delete");
   } catch (err) {
     toast(err.message, "error");
@@ -444,7 +437,7 @@ function renderWatchingTile(a) {
 function confirmRemoveFromWatching(id) {
   const a = watchingTileData[id];
   const name = a ? a.name : `ID ${id}`;
-  if (!window.confirm(`Remove "${name}" from the watching list? This clears season, day, status, and episode progress once staged.`)) return;
+  if (!window.confirm(`Remove "${name}" from the watching list? This clears season, day, status, and episode progress once you click Save Changes.`)) return;
   markRemovedFromWatching(id);
 }
 
@@ -537,104 +530,18 @@ $("watchingSaveBtn").addEventListener("click", async () => {
 
   try {
     for (const id of ids) {
-      const anime = animeCache.find((a) => a.id === Number(id)) || {};
-      await api("/changes", {
-        method: "POST",
-        body: JSON.stringify({
-          type: "edit",
-          animeId: Number(id),
-          animeName: anime.name || `ID ${id}`,
-          data: watchingEdits[id],
-        }),
+      await api(`/anime/${id}`, {
+        method: "PUT",
+        body: JSON.stringify(watchingEdits[id]),
       });
     }
-    toast(`${ids.length} change(s) staged. Review them in Current Changes.`, "success");
+    toast(`${ids.length} anime updated.`, "success");
     watchingEdits = {};
-    refreshChangesCount();
     loadWatchingTiles();
   } catch (err) {
     toast(err.message, "error");
   }
 });
 
-// ================================================================
-// CURRENT CHANGES
-// ================================================================
-async function loadChangesTable() {
-  const tbody = $("changesTableBody");
-  tbody.innerHTML = '<tr><td colspan="4" class="empty-state">Loading...</td></tr>';
-  try {
-    const data = await api("/changes");
-    renderChangesTable(data.changes);
-  } catch (err) {
-    tbody.innerHTML = `<tr><td colspan="4" class="empty-state">Failed to load: ${escapeHtml(err.message)}</td></tr>`;
-  }
-}
-
-function renderChangesTable(changes) {
-  const tbody = $("changesTableBody");
-  if (!changes.length) {
-    tbody.innerHTML = '<tr><td colspan="4" class="empty-state">No pending changes.</td></tr>';
-    updateChangesCountBadge(0);
-    return;
-  }
-  tbody.innerHTML = changes
-    .map(
-      (c, i) => `
-    <tr>
-      <td><span class="change-type-tag ${c.type}">${c.type}</span></td>
-      <td>${escapeHtml(c.animeName)}${c.animeId ? ` <span style="color:var(--text-muted)">(ID ${c.animeId})</span>` : ""}</td>
-      <td>${changeDetailSummary(c)}</td>
-      <td><button class="btn btn-small btn-danger" onclick="removeChange(${i})">Remove</button></td>
-    </tr>`
-    )
-    .join("");
-  updateChangesCountBadge(changes.length);
-}
-
-function changeDetailSummary(c) {
-  if (c.type === "delete") return "—";
-  if (!c.data) return "—";
-  const entries = Object.entries(c.data).slice(0, 6);
-  return `<ul class="changes-detail-list">${entries
-    .map(([k, v]) => `<li>${escapeHtml(k)}: ${escapeHtml(typeof v === "boolean" ? (v ? "true" : "false") : v)}</li>`)
-    .join("")}</ul>`;
-}
-
-async function removeChange(index) {
-  try {
-    await api(`/changes/${index}`, { method: "DELETE" });
-    loadChangesTable();
-  } catch (err) {
-    toast(err.message, "error");
-  }
-}
-
-$("commitBtn").addEventListener("click", async () => {
-  if (!window.confirm("Apply all staged changes to the live database? This cannot be undone.")) return;
-  try {
-    const data = await api("/changes/commit", { method: "POST" });
-    toast(`Committed ${data.applied} change(s) to the database.`, "success");
-    loadChangesTable();
-    loadViewTable();
-  } catch (err) {
-    toast(err.message, "error");
-  }
-});
-
-async function refreshChangesCount() {
-  try {
-    const data = await api("/changes");
-    updateChangesCountBadge(data.changes.length);
-  } catch (err) {
-    // ignore
-  }
-}
-
-function updateChangesCountBadge(n) {
-  $("changesCount").textContent = n > 0 ? n : "";
-}
-
 // ---------- init ----------
 showPage("view");
-refreshChangesCount();

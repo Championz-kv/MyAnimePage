@@ -10,10 +10,9 @@ import {
   uploadMiddleware,
   uploadImage,
   resolveImagePath,
-  getChanges,
-  addChange,
-  removeChange,
-  commitChanges,
+  createAnime,
+  updateAnime,
+  deleteAnime,
 } from "../controllers/modController.js"
 import { requireModAuth } from "../middleware/modAuth.js"
 
@@ -35,9 +34,8 @@ router.get("/anime/:id", getAnimeById)
 
 router.post("/upload-image", uploadMiddleware, uploadImage)
 
-router.get("/changes", getChanges)
-router.post("/changes", addChange)
-router.delete("/changes/:index", removeChange)
-router.post("/changes/commit", commitChanges)
+router.post("/anime", createAnime)
+router.put("/anime/:id", updateAnime)
+router.delete("/anime/:id", deleteAnime)
 
 export default router

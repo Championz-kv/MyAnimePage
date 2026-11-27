@@ -149,16 +149,13 @@ export async function getAnimeById(req, res) {
 
 // Estimates the ID the next INSERT would get, without consuming the
 // sequence (a plain nextval() would burn a value even if the add is
-// never actually committed). Also accounts for any "add" changes
-// already staged this session, since those will consume sequence
-// values first if committed together.
+// never actually submitted).
 export async function getNextId(req, res) {
   try {
     const result = await pool.query("SELECT last_value, is_called FROM anime_id_seq")
     const { last_value, is_called } = result.rows[0]
-    const baseNext = is_called ? Number(last_value) + 1 : Number(last_value)
-    const stagedAdds = (req.session.changes || []).filter((c) => c.type === "add").length
-    res.json({ success: true, nextId: baseNext + stagedAdds })
+    const nextId = is_called ? Number(last_value) + 1 : Number(last_value)
+    res.json({ success: true, nextId })
   } catch (err) {
     console.error(err)
     res.status(500).json({ success: false, message: "Failed to estimate next ID." })
@@ -166,8 +163,8 @@ export async function getNextId(req, res) {
 }
 
 // -----------------------------------------------------------------------
-// Staged changes — held in the session only, never touch the DB
-// until /changes/commit is called.
+// Direct writes — every add/edit/delete goes straight to the database,
+// no staging/session buffering.
 // -----------------------------------------------------------------------
 const ALLOWED_FIELDS = [
   "name", "image_path", "watched", "watching", "planned",
@@ -185,78 +182,55 @@ function sanitizeData(data) {
   return clean
 }
 
-export function getChanges(req, res) {
-  if (!req.session.changes) req.session.changes = []
-  res.json({ success: true, changes: req.session.changes })
-}
-
-export function addChange(req, res) {
-  const { type, animeId, animeName, data } = req.body
-  if (!["add", "edit", "delete"].includes(type)) {
-    return res.status(400).json({ success: false, message: "Invalid change type." })
+export async function createAnime(req, res) {
+  const data = sanitizeData(req.body)
+  if (!data || !Object.keys(data).length) {
+    return res.status(400).json({ success: false, message: "No data provided." })
   }
-  if (!req.session.changes) req.session.changes = []
-
-  req.session.changes.push({
-    type,
-    animeId: animeId ?? null,
-    animeName: animeName || "(unnamed)",
-    data: type === "delete" ? null : sanitizeData(data),
-    stagedAt: new Date().toISOString(),
-  })
-
-  res.json({ success: true, changes: req.session.changes })
-}
-
-export function removeChange(req, res) {
-  const index = parseInt(req.params.index, 10)
-  if (!req.session.changes || !req.session.changes[index]) {
-    return res.status(404).json({ success: false, message: "Change not found." })
-  }
-  req.session.changes.splice(index, 1)
-  res.json({ success: true, changes: req.session.changes })
-}
-
-export async function commitChanges(req, res) {
-  const changes = req.session.changes || []
-  if (!changes.length) return res.status(400).json({ success: false, message: "No staged changes to commit." })
-
-  const client = await pool.connect()
   try {
-    await client.query("BEGIN")
-
-    for (const change of changes) {
-      if (change.type === "add") {
-        const fields = Object.keys(change.data)
-        const values = Object.values(change.data)
-        const placeholders = fields.map((_, i) => `$${i + 1}`).join(", ")
-        await client.query(
-          `INSERT INTO anime (${fields.join(", ")}) VALUES (${placeholders})`,
-          values
-        )
-      } else if (change.type === "edit") {
-        const fields = Object.keys(change.data)
-        if (!fields.length) continue
-        const setClause = fields.map((f, i) => `${f} = $${i + 1}`).join(", ")
-        const values = Object.values(change.data)
-        values.push(change.animeId)
-        await client.query(
-          `UPDATE anime SET ${setClause}, updated_at = CURRENT_TIMESTAMP WHERE id = $${values.length}`,
-          values
-        )
-      } else if (change.type === "delete") {
-        await client.query("DELETE FROM anime WHERE id = $1", [change.animeId])
-      }
-    }
-
-    await client.query("COMMIT")
-    req.session.changes = []
-    res.json({ success: true, applied: changes.length })
+    const fields = Object.keys(data)
+    const values = Object.values(data)
+    const placeholders = fields.map((_, i) => `$${i + 1}`).join(", ")
+    const result = await pool.query(
+      `INSERT INTO anime (${fields.join(", ")}) VALUES (${placeholders}) RETURNING *`,
+      values
+    )
+    res.json({ success: true, anime: result.rows[0] })
   } catch (err) {
-    await client.query("ROLLBACK")
     console.error(err)
-    res.status(500).json({ success: false, message: "Commit failed — no changes were applied: " + err.message })
-  } finally {
-    client.release()
+    res.status(500).json({ success: false, message: "Failed to add anime: " + err.message })
+  }
+}
+
+export async function updateAnime(req, res) {
+  const data = sanitizeData(req.body)
+  if (!data || !Object.keys(data).length) {
+    return res.status(400).json({ success: false, message: "No data provided." })
+  }
+  try {
+    const fields = Object.keys(data)
+    const values = Object.values(data)
+    const setClause = fields.map((f, i) => `${f} = $${i + 1}`).join(", ")
+    values.push(req.params.id)
+    const result = await pool.query(
+      `UPDATE anime SET ${setClause}, updated_at = CURRENT_TIMESTAMP WHERE id = $${values.length} RETURNING *`,
+      values
+    )
+    if (!result.rows.length) return res.status(404).json({ success: false, message: "Anime not found." })
+    res.json({ success: true, anime: result.rows[0] })
+  } catch (err) {
+    console.error(err)
+    res.status(500).json({ success: false, message: "Failed to update anime: " + err.message })
+  }
+}
+
+export async function deleteAnime(req, res) {
+  try {
+    const result = await pool.query("DELETE FROM anime WHERE id = $1 RETURNING id", [req.params.id])
+    if (!result.rows.length) return res.status(404).json({ success: false, message: "Anime not found." })
+    res.json({ success: true })
+  } catch (err) {
+    console.error(err)
+    res.status(500).json({ success: false, message: "Failed to delete anime: " + err.message })
   }
 }

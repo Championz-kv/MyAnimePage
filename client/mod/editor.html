@@ -18,7 +18,6 @@
       <button class="nav-item" data-page="edit">Edit Anime</button>
       <button class="nav-item" data-page="delete">Delete Anime</button>
       <button class="nav-item" data-page="watching">Update Watching List</button>
-      <button class="nav-item" data-page="changes">Current Changes <span class="count" id="changesCount"></span></button>
     </nav>
     <div class="logout-area">
       <a href="/" class="back-link">&larr; Back to Main Site</a>
@@ -50,7 +49,7 @@
     <!-- ================= ADD ANIME ================= -->
     <section id="page-add" class="page" style="display:none;">
       <h2>Add Anime</h2>
-      <p class="page-desc">New entries are staged — nothing is written to the database until you commit them.</p>
+      <p class="page-desc">New entries are saved to the database immediately.</p>
       <div class="panel">
         <form id="addForm" class="form-grid">
           <div class="field">
@@ -80,7 +79,7 @@
 
           <div class="field">
             <label for="add_season">Season (for airing)</label>
-            <input type="text" id="add_season" placeholder="e.g. Winter 2024" />
+            <input type="text" id="add_season" />
           </div>
 
           <div class="field">
@@ -89,8 +88,8 @@
           </div>
 
           <div class="field">
-            <label for="add_status">Status (for airing)</label>
-            <input type="text" id="add_status" placeholder="e.g. Completed, Airing, On Hold" />
+            <label for="add_status">Status (for airing and planned)</label>
+            <input type="text" id="add_status" placeholder=" Airing / Completed / Upcoming " />
           </div>
 
           <div class="field">
@@ -105,12 +104,12 @@
 
           <div class="field">
             <label for="add_info">Info (for planned animes)</label>
-            <textarea id="add_info"></textarea>
+            <textarea id="add_info" placeholder=" Yet to Start / Continuing "></textarea>
           </div>
 
           <div class="field">
-            <label for="add_release_month">Release Date *</label>
-            <input type="date" id="add_release_month" required />
+            <label for="add_release_month">Release Date</label>
+            <input type="date" id="add_release_month" />
           </div>
 
           <div class="checkbox-row">
@@ -123,7 +122,7 @@
           </div>
 
           <div class="form-actions">
-            <button type="submit" class="btn btn-success">Save Changes (stage add)</button>
+            <button type="submit" class="btn btn-success">Add Anime</button>
             <button type="button" class="btn btn-secondary" id="addCancelBtn">Cancel</button>
           </div>
         </form>
@@ -185,7 +184,7 @@
 
             <div class="field">
               <label for="edit_season">Season (for airing)</label>
-              <input type="text" id="edit_season" placeholder="e.g. Winter 2024" />
+              <input type="text" id="edit_season" />
             </div>
 
             <div class="field">
@@ -194,8 +193,8 @@
             </div>
 
             <div class="field">
-              <label for="edit_status">Status (for airing)</label>
-              <input type="text" id="edit_status" />
+              <label for="edit_status">Status (for airing and planned)</label>
+              <input type="text" id="edit_status" placeholder=" Airing / Completed / Upcoming " />
             </div>
 
             <div class="field">
@@ -210,7 +209,7 @@
 
             <div class="field">
               <label for="edit_info">Info (for planned animes)</label>
-              <textarea id="edit_info"></textarea>
+              <textarea id="edit_info" placeholder=" Yet to Start / Continuing "></textarea>
             </div>
 
             <div class="field">
@@ -228,7 +227,7 @@
             </div>
 
             <div class="form-actions">
-              <button type="submit" class="btn btn-success">Save Changes (stage edit)</button>
+              <button type="submit" class="btn btn-success">Save Changes</button>
               <button type="button" class="btn btn-secondary" id="editCancelBtn">Cancel</button>
             </div>
           </form>
@@ -239,7 +238,7 @@
     <!-- ================= DELETE ANIME ================= -->
     <section id="page-delete" class="page" style="display:none;">
       <h2>Delete Anime</h2>
-      <p class="page-desc">Search by ID or name, then stage a deletion.</p>
+      <p class="page-desc">Search by ID or name, then delete the matching entry.</p>
       <div class="panel">
         <div class="search-row">
           <input type="text" id="deleteSearchInput" placeholder="Search by ID or name..." />
@@ -262,24 +261,6 @@
       </div>
       <div class="tile-grid" id="watchingTiles">
         <div class="empty-state">Loading...</div>
-      </div>
-    </section>
-
-    <!-- ================= CURRENT CHANGES ================= -->
-    <section id="page-changes" class="page" style="display:none;">
-      <h2>Current Changes</h2>
-      <p class="page-desc">Staged changes for this session. Nothing here has touched the database yet.</p>
-      <div class="page-header-row">
-        <div></div>
-        <button class="btn btn-success" id="commitBtn">Commit All Changes to Database</button>
-      </div>
-      <div class="panel">
-        <table class="classic">
-          <thead><tr><th>Type</th><th>Anime</th><th>Details</th><th></th></tr></thead>
-          <tbody id="changesTableBody">
-            <tr><td colspan="4" class="empty-state">No pending changes.</td></tr>
-          </tbody>
-        </table>
       </div>
     </section>
 
