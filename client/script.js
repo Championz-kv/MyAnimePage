@@ -74,38 +74,44 @@ function getSortName(name) {
   return trimmed
 }
 
+// Compares by release date for sorting. Entries with no release date
+// (not yet released / date left blank) always sort to the end, in
+// either sort direction — their relative position doesn't matter, they
+// just shouldn't crash the comparison or scatter randomly through the list.
+function compareReleased(a, b, direction) {
+  const av = a.released
+  const bv = b.released
+  if (!av && !bv) return 0
+  if (!av) return 1
+  if (!bv) return -1
+  return direction === SORT.ASC ? av.localeCompare(bv) : bv.localeCompare(av)
+}
+
 function updateAnimeList() {
   let list = [...getBaseList()]
 
-  if (currentMode === MODE.WATCHED) {
+  if (currentMode === MODE.WATCHED && selectedThemes.size > 0) {
+    list = list.filter(anime =>
+      anime.theme.some(theme => selectedThemes.has(theme))
+    )
+  }
 
-    if (selectedThemes.size > 0) {
-      list = list.filter(anime =>
-        anime.theme.some(theme => selectedThemes.has(theme))
-      )
-    }
+  if (searchText !== "") {
+    list = list.filter(anime =>
+      anime.name.toLowerCase().includes(searchText)
+    )
+  }
 
-    if (searchText !== "") {
-      list = list.filter(anime =>
-        anime.name.toLowerCase().includes(searchText)
-      )
-    }
+  if (sortState.alpha !== SORT.OFF) {
+    list.sort((a, b) =>
+      sortState.alpha === SORT.ASC
+        ? getSortName(a.name).localeCompare(getSortName(b.name))
+        : getSortName(b.name).localeCompare(getSortName(a.name))
+    )
+  }
 
-    if (sortState.alpha !== SORT.OFF) {
-      list.sort((a, b) =>
-        sortState.alpha === SORT.ASC
-          ? getSortName(a.name).localeCompare(getSortName(b.name))
-          : getSortName(b.name).localeCompare(getSortName(a.name))
-      )
-    }
-
-    else if (sortState.time !== SORT.OFF) {
-      list = list.sort((a, b) =>
-        sortState.time === SORT.ASC
-          ? a.released.localeCompare(b.released)
-          : b.released.localeCompare(a.released)
-      )
-    }
+  else if (sortState.time !== SORT.OFF) {
+    list = list.sort((a, b) => compareReleased(a, b, sortState.time))
   }
 
   animeList = list
@@ -170,12 +176,12 @@ function renderAnimeGrid() {
     }
   }
 
-  if (selectedThemes.size === 0) {
-    document.getElementById("anime-count").textContent =
-      `Showing all ${animeList.length} anime.`
-  } else {
+  if (currentMode === MODE.WATCHED && selectedThemes.size > 0) {
     document.getElementById("anime-count").textContent =
       `Showing selected ${animeList.length} anime.`
+  } else {
+    document.getElementById("anime-count").textContent =
+      `Showing all ${animeList.length} anime.`
   }
 }
 
@@ -236,24 +242,24 @@ function updateModeUI() {
   watchingBtn.style.display = "inline-block"
   planBtn.style.display = "inline-block"
 
+  // search + sort apply in every mode; the theme filter (and its tags)
+  // stays watched-only, since theme is only tracked for watched anime
+  mainControls.style.display = "inline-flex"
+  themeSelect.style.display = currentMode === MODE.WATCHED ? "inline-block" : "none"
+  selectedThemesBox.style.display = currentMode === MODE.WATCHED ? "block" : "none"
+
   if (currentMode === MODE.WATCHED) {
     watchedBtn.style.display = "none"
-    mainControls.style.display = "inline-flex"
-    selectedThemesBox.style.display = "block"
     headerText.textContent = "Animes I've watched so far..."
   }
 
   else if (currentMode === MODE.WATCHING) {
     watchingBtn.style.display = "none"
-    mainControls.style.display = "none"
-    selectedThemesBox.style.display = "none"
     headerText.textContent = "Animes I'm currently watching..."
   }
 
   else {
     planBtn.style.display = "none"
-    mainControls.style.display = "none"
-    selectedThemesBox.style.display = "none"
     headerText.textContent = "Animes I plan to watch..."
   }
 }
